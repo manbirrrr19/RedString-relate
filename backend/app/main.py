@@ -8,7 +8,9 @@ import shutil
 import tempfile
 import uuid
 from contextlib import asynccontextmanager
+from datetime import datetime
 from pathlib import Path
+import re
 
 import relate
 from dotenv import load_dotenv
@@ -239,14 +241,18 @@ def ask_case(payload: AskRequest) -> AskResponse:
 
 @app.get("/api/case/export")
 def export_case_file() -> FileResponse:
-    """Download the live portable single-file `.rl` Relate graph store."""
+    """Download the live portable single-file `.rl` Relate graph store with a unique timestamped name."""
     active = get_db()
+    safe_case = re.sub(r"[^a-z0-9]+", "_", active.case_name.lower()).strip("_") or "redstring_case"
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    download_name = f"{safe_case}_{stamp}.rl"
     export_dir = Path(tempfile.gettempdir()) / "redstring_exports"
-    export_path = active.export_snapshot(export_dir / "redstring_case.rl")
+    export_path = active.export_snapshot(export_dir / download_name)
     return FileResponse(
         path=str(export_path),
         media_type="application/octet-stream",
-        filename="redstring_case.rl",
+        filename=download_name,
+        headers={"Cache-Control": "no-store"},
     )
 
 
@@ -254,7 +260,7 @@ def export_case_file() -> FileResponse:
 async def import_case_file(file: UploadFile = File(...)) -> GraphResponse:
     """Load an external `.rl` Relate graph file into RedString."""
     filename = file.filename or "imported_case.rl"
-    if not filename.lower().endswith(".rl"):
+    if not re.search(r"\.rl(-\d+)?$", filename.lower()):
         raise HTTPException(status_code=400, detail="Please upload a valid Relate `.rl` database file.")
 
     raw_bytes = await file.read()

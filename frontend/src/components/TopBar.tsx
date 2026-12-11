@@ -135,9 +135,8 @@ export const TopBar: React.FC<TopBarProps> = ({
 
         <a
           href={api.exportCaseUrl}
-          download="redstring_case.rl"
           className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[#211913] hover:bg-[#2e231a] text-[#dfd0b6] border border-[#3e2f22] transition"
-          title="Download this entire investigation as one portable .rl file"
+          title="Download this entire investigation as a timestamped portable .rl file"
         >
           <Download className="w-3.5 h-3.5 text-emerald-400" />
           <span className="hidden sm:inline">Export .rl</span>
