@@ -22,6 +22,7 @@ export function App() {
   const [redFlags, setRedFlags] = useState<RedFlagsResponse | null>(null);
   const [activeTab, setActiveTab] = useState<SidebarTab>('flags');
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [ingestFocusSignal, setIngestFocusSignal] = useState(0);
 
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [evidence, setEvidence] = useState<NodeEvidenceResponse | null>(null);
@@ -346,6 +347,7 @@ export function App() {
             onDropLeakedMemo={handleDropLeakedMemo}
             onResetDemo={handleResetDemo}
             onNewBlankCase={handleNewBlankCase}
+            ingestFocusSignal={ingestFocusSignal}
           />
         )}
 
@@ -375,7 +377,9 @@ export function App() {
             onOpenIngest={() => {
               setSidebarOpen(true);
               setActiveTab('ingest');
+              setIngestFocusSignal((n) => n + 1);
             }}
+            onUploadFile={handleIngestFile}
             onLoadSampleCase={handleResetDemo}
           />
 

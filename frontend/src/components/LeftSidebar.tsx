@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Eraser,
@@ -50,6 +50,7 @@ interface LeftSidebarProps {
   onDropLeakedMemo: () => void;
   onResetDemo: () => void;
   onNewBlankCase: () => void;
+  ingestFocusSignal?: number;
 }
 
 const STARTER_QUESTIONS = [
@@ -143,13 +144,27 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   onDropLeakedMemo,
   onResetDemo,
   onNewBlankCase,
+  ingestFocusSignal = 0,
 }) => {
   const [questionInput, setQuestionInput] = useState('');
   const [docTitle, setDocTitle] = useState('');
   const [docDate, setDocDate] = useState('2026-03-26');
   const [docSourceType, setDocSourceType] = useState('Investigative Note');
   const [docText, setDocText] = useState('');
+  const [pulseForm, setPulseForm] = useState(false);
   const uploadRef = useRef<HTMLInputElement>(null);
+  const titleInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!ingestFocusSignal || activeTab !== 'ingest') return;
+    setPulseForm(true);
+    setTimeout(() => {
+      titleInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      titleInputRef.current?.focus();
+    }, 40);
+    const t = setTimeout(() => setPulseForm(false), 1200);
+    return () => clearTimeout(t);
+  }, [ingestFocusSignal, activeTab]);
 
   const entityNodes = nodes
     .filter((n) => n.label === 'Person' || n.label === 'Organization' || n.label === 'Event')
@@ -683,12 +698,15 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             {/* Paste Custom Text */}
             <form
               onSubmit={handleTextIngestSubmit}
-              className="space-y-2.5 rounded-xl dossier-paper border p-3"
+              className={`space-y-2.5 rounded-xl dossier-paper border p-3 transition-all ${
+                pulseForm ? 'ring-2 ring-amber-400 border-amber-400' : ''
+              }`}
             >
               <div className="font-typewriter text-xs text-[#f3ead8]">
                 Paste Article, Memo, or Filing
               </div>
               <input
+                ref={titleInputRef}
                 type="text"
                 required
                 value={docTitle}

@@ -10,6 +10,7 @@ import {
   RotateCcw,
   Search,
   Tag,
+  Upload,
   X,
 } from 'lucide-react';
 import type { GraphEdge, GraphNode } from '../types';
@@ -25,6 +26,7 @@ interface CorkboardGraphProps {
   onSelectNode: (nodeId: string) => void;
   onClearHighlight: () => void;
   onOpenIngest: () => void;
+  onUploadFile: (file: File) => void;
   onLoadSampleCase: () => void;
 }
 
@@ -96,10 +98,12 @@ export const CorkboardGraph: React.FC<CorkboardGraphProps> = ({
   onSelectNode,
   onClearHighlight,
   onOpenIngest,
+  onUploadFile,
   onLoadSampleCase,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const cyRef = useRef<Core | null>(null);
+  const emptyUploadRef = useRef<HTMLInputElement>(null);
 
   const [visibleLabels, setVisibleLabels] = useState<Set<string>>(
     () => new Set(['Person', 'Organization', 'Event'])
@@ -649,13 +653,31 @@ export const CorkboardGraph: React.FC<CorkboardGraphProps> = ({
               graph. Paste an article or upload a PDF/TXT file to start pinning people,
               organizations, and leads—or reload the Harborview demo anytime.
             </p>
-            <div className="flex items-center justify-center gap-2.5 pt-1">
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
               <button
-                onClick={onOpenIngest}
+                onClick={() => emptyUploadRef.current?.click()}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-red-700 hover:bg-red-600 text-white border border-red-400/30 cursor-pointer transition"
               >
+                <Upload className="w-3.5 h-3.5" />
+                Upload PDF / TXT
+              </button>
+              <input
+                ref={emptyUploadRef}
+                type="file"
+                accept=".txt,.md,.pdf"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) onUploadFile(f);
+                  e.target.value = '';
+                }}
+              />
+              <button
+                onClick={onOpenIngest}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-amber-700 hover:bg-amber-600 text-[#fffbeb] border border-amber-400/30 cursor-pointer transition"
+              >
                 <FilePlus2 className="w-3.5 h-3.5" />
-                Pin First Document
+                Paste Text
               </button>
               <button
                 onClick={onLoadSampleCase}
