@@ -44,6 +44,7 @@ class GraphResponse(BaseModel):
     nodes: list[GraphNode]
     edges: list[GraphEdge]
     stats: GraphStats
+    is_demo_case: bool
     leaked_memo_ingested: bool
     cypher_log: list[CypherLogEntry] = Field(default_factory=list)
 
@@ -207,6 +208,22 @@ class IngestResponse(BaseModel):
     added_contradictions: int
     highlight_node_ids: list[str] = Field(default_factory=list)
     cypher_log: list[CypherLogEntry] = Field(default_factory=list)
+
+
+class BatchIngestResponse(BaseModel):
+    files_processed: int
+    results: list[IngestResponse] = Field(default_factory=list)
+    errors: list[str] = Field(default_factory=list)
+    total_added_entities: int = 0
+    total_added_relationships: int = 0
+    total_added_claims: int = 0
+    total_added_contradictions: int = 0
+    highlight_node_ids: list[str] = Field(default_factory=list)
+    cypher_log: list[CypherLogEntry] = Field(default_factory=list)
+
+
+class RenameCaseRequest(BaseModel):
+    case_name: str = Field(..., min_length=1, max_length=120)
 
 
 class AskRequest(BaseModel):

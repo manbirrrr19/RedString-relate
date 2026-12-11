@@ -91,8 +91,45 @@ def test_demo_drop_ask_ingest_export_and_reset_flow(client: TestClient) -> None:
     blank_data = blank.json()
     assert blank_data["stats"]["total_nodes"] == 0
     assert blank_data["stats"]["total_edges"] == 0
+    assert blank_data["is_demo_case"] is False
     assert blank_data["case_name"] == "Untitled Investigation"
+
+    renamed = client.patch("/api/case/rename", json={"case_name": "Acme Vendor Audit"})
+    assert renamed.status_code == 200
+    assert renamed.json()["case_name"] == "Acme Vendor Audit"
+
+    batch = client.post(
+        "/api/ingest/files",
+        files=[
+            (
+                "files",
+                (
+                    "memo_one.txt",
+                    b"Sarah Lin leads Horizon Logistics LLC and signed a $2.5M contract with Vertex Supply Corp on January 10, 2026.",
+                    "text/plain",
+                ),
+            ),
+            (
+                "files",
+                (
+                    "memo_two.txt",
+                    b"On January 15, 2026, Vertex Supply Corp wired $400,000 to Pacific Holdings Ltd, which Sarah Lin secretly controls.",
+                    "text/plain",
+                ),
+            ),
+        ],
+    )
+    assert batch.status_code == 200
+    batch_data = batch.json()
+    assert batch_data["files_processed"] == 2
+    assert batch_data["total_added_entities"] >= 3
+    assert batch_data["total_added_relationships"] >= 2
+
+    custom_graph = client.get("/api/graph").json()
+    assert custom_graph["is_demo_case"] is False
+    assert custom_graph["stats"]["total_nodes"] >= 5
 
     restored = client.post("/api/demo/reset")
     assert restored.status_code == 200
+    assert restored.json()["is_demo_case"] is True
     assert restored.json()["stats"]["total_nodes"] == 22

@@ -1,5 +1,6 @@
 import type {
   AskResponse,
+  BatchIngestResponse,
   GraphResponse,
   HealthResponse,
   IngestResponse,
@@ -60,6 +61,25 @@ export const api = {
       body: form,
     });
   },
+
+  ingestFiles: (files: File[], sourceType = 'Uploaded Document') => {
+    const form = new FormData();
+    for (const f of files) {
+      form.append('files', f);
+    }
+    form.append('source_type', sourceType);
+    return requestJson<BatchIngestResponse>('/api/ingest/files', {
+      method: 'POST',
+      body: form,
+    });
+  },
+
+  renameCase: (caseName: string) =>
+    requestJson<GraphResponse>('/api/case/rename', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ case_name: caseName }),
+    }),
 
   dropLeakedMemo: () =>
     requestJson<IngestResponse>('/api/demo/drop-leaked-memo', { method: 'POST' }),

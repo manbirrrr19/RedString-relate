@@ -28,6 +28,7 @@ interface LeftSidebarProps {
   onTabChange: (tab: SidebarTab) => void;
   nodes: GraphNode[];
   redFlags: RedFlagsResponse | null;
+  isDemoCase: boolean;
   leakedMemoIngested: boolean;
   pathSource: string;
   pathTarget: string;
@@ -46,14 +47,14 @@ interface LeftSidebarProps {
     date: string;
     source_type: string;
   }) => Promise<void>;
-  onIngestFile: (file: File) => Promise<void>;
+  onIngestFiles: (files: File[]) => Promise<void>;
   onDropLeakedMemo: () => void;
   onResetDemo: () => void;
   onNewBlankCase: () => void;
   ingestFocusSignal?: number;
 }
 
-const STARTER_QUESTIONS = [
+const DEMO_STARTER_QUESTIONS = [
   'How is Marcus Vance financially connected to Bluewater Holdings?',
   'Are there any contradictions or alibi conflicts?',
   'Follow the money from Apex Rail Systems',
@@ -127,6 +128,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   onTabChange,
   nodes,
   redFlags,
+  isDemoCase,
   leakedMemoIngested,
   pathSource,
   pathTarget,
@@ -140,7 +142,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   onSelectNode,
   onAsk,
   onIngestText,
-  onIngestFile,
+  onIngestFiles,
   onDropLeakedMemo,
   onResetDemo,
   onNewBlankCase,
@@ -148,10 +150,11 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
 }) => {
   const [questionInput, setQuestionInput] = useState('');
   const [docTitle, setDocTitle] = useState('');
-  const [docDate, setDocDate] = useState('2026-03-26');
+  const [docDate, setDocDate] = useState(new Date().toISOString().slice(0, 10));
   const [docSourceType, setDocSourceType] = useState('Investigative Note');
   const [docText, setDocText] = useState('');
   const [pulseForm, setPulseForm] = useState(false);
+  const [dragOverZone, setDragOverZone] = useState(false);
   const uploadRef = useRef<HTMLInputElement>(null);
   const titleInputRef = useRef<HTMLInputElement>(null);
 
@@ -169,6 +172,21 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   const entityNodes = nodes
     .filter((n) => n.label === 'Person' || n.label === 'Organization' || n.label === 'Event')
     .sort((a, b) => a.name.localeCompare(b.name));
+
+  const starterQuestions = isDemoCase
+    ? DEMO_STARTER_QUESTIONS
+    : entityNodes.length >= 2
+      ? [
+          `How is ${entityNodes[0].name} connected to ${entityNodes[1].name}?`,
+          'Are there any contradictions or conflicts across documents?',
+          'Follow the money and key financial links',
+          `Summarize everything connected to ${entityNodes[0].name}`,
+        ]
+      : [
+          'Summarize the key entities and relationships in this case',
+          'Are there any contradictions or red flags?',
+          'Follow the money and key financial links',
+        ];
 
   const contradictionCount = redFlags?.contradictions.length ?? 0;
 
@@ -243,7 +261,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
         {/* === RED FLAGS TAB === */}
         {activeTab === 'flags' && (
           <>
-            {nodes.length > 0 && !leakedMemoIngested && (
+            {isDemoCase && !leakedMemoIngested && (
               <div className="rounded-xl border border-red-500/40 bg-gradient-to-br from-[#2d1412] to-[#1e1610] p-3.5 space-y-2.5 shadow-inner">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-red-300 font-typewriter text-xs tracking-wide">
@@ -397,29 +415,48 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                 shortest financial &amp; investigative trail between them.
               </p>
 
-              {/* Quick Presets */}
-              <div className="flex flex-wrap gap-1.5">
-                <button
-                  onClick={() => {
-                    onPathSourceChange('person_marcus_vance');
-                    onPathTargetChange('org_bluewater_holdings');
-                    onTracePath('person_marcus_vance', 'org_bluewater_holdings');
-                  }}
-                  className="text-[11px] px-2.5 py-1 rounded-lg bg-red-600/20 hover:bg-red-600/35 text-red-200 border border-red-500/40 cursor-pointer transition"
-                >
-                  Vance → Bluewater (Money Trail)
-                </button>
-                <button
-                  onClick={() => {
-                    onPathSourceChange('person_marcus_vance');
-                    onPathTargetChange('person_victor_chen');
-                    onTracePath('person_marcus_vance', 'person_victor_chen');
-                  }}
-                  className="text-[11px] px-2.5 py-1 rounded-lg bg-[#251c14] hover:bg-[#33261b] text-[#e5d6be] border border-[#4a3726] cursor-pointer transition"
-                >
-                  Vance → Victor Chen
-                </button>
-              </div>
+              {/* Quick Presets: Harborview presets only on Demo; dynamic entity presets on custom cases */}
+              {isDemoCase ? (
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    onClick={() => {
+                      onPathSourceChange('person_marcus_vance');
+                      onPathTargetChange('org_bluewater_holdings');
+                      onTracePath('person_marcus_vance', 'org_bluewater_holdings');
+                    }}
+                    className="text-[11px] px-2.5 py-1 rounded-lg bg-red-600/20 hover:bg-red-600/35 text-red-200 border border-red-500/40 cursor-pointer transition"
+                  >
+                    Vance → Bluewater (Money Trail)
+                  </button>
+                  <button
+                    onClick={() => {
+                      onPathSourceChange('person_marcus_vance');
+                      onPathTargetChange('person_victor_chen');
+                      onTracePath('person_marcus_vance', 'person_victor_chen');
+                    }}
+                    className="text-[11px] px-2.5 py-1 rounded-lg bg-[#251c14] hover:bg-[#33261b] text-[#e5d6be] border border-[#4a3726] cursor-pointer transition"
+                  >
+                    Vance → Victor Chen
+                  </button>
+                </div>
+              ) : (
+                entityNodes.length >= 2 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      onClick={() => {
+                        const a = entityNodes[0].id;
+                        const b = entityNodes[entityNodes.length - 1].id;
+                        onPathSourceChange(a);
+                        onPathTargetChange(b);
+                        onTracePath(a, b);
+                      }}
+                      className="text-[11px] px-2.5 py-1 rounded-lg bg-red-600/20 hover:bg-red-600/35 text-red-200 border border-red-500/40 cursor-pointer transition truncate max-w-full"
+                    >
+                      {entityNodes[0].name} → {entityNodes[entityNodes.length - 1].name}
+                    </button>
+                  </div>
+                )
+              )}
             </div>
 
             <div className="space-y-2.5 rounded-xl dossier-paper border p-3">
@@ -558,7 +595,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
               </div>
 
               <div className="flex flex-wrap gap-1.5">
-                {STARTER_QUESTIONS.map((q) => (
+                {starterQuestions.map((q) => (
                   <button
                     key={q}
                     type="button"
@@ -629,67 +666,53 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
         {/* === INGEST DOCUMENTS TAB === */}
         {activeTab === 'ingest' && (
           <div className="space-y-4">
-            <div className="rounded-xl border border-red-500/40 bg-red-950/25 p-3 space-y-2">
-              <div className="font-typewriter text-xs text-red-200 flex items-center gap-1.5">
-                <FileWarning className="w-4 h-4 text-red-400" />
-                LIVE DEMO EVIDENCE
-              </div>
-              <p className="text-[11px] text-[#e5d6be] leading-relaxed">
-                Pin the leaked whistleblower memo to expose Marcus Vance&apos;s secret
-                Suite 804 dinner &amp; the $350,000 trust wire.
-              </p>
-              <div className="flex gap-2">
-                <button
-                  onClick={onDropLeakedMemo}
-                  disabled={busyAction !== null || leakedMemoIngested}
-                  className="flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold bg-red-700 hover:bg-red-600 text-white disabled:opacity-40 cursor-pointer transition"
-                >
-                  {leakedMemoIngested ? 'Memo Pinned ✓' : 'Drop Leaked Memo'}
-                </button>
-                <button
-                  onClick={onResetDemo}
-                  disabled={busyAction !== null}
-                  title="Reset back to the 5-document Harborview sample case"
-                  className="py-1.5 px-2.5 rounded-lg text-xs font-medium bg-[#291f17] hover:bg-[#382a1f] text-[#efe3cd] border border-[#4f3b2a] flex items-center gap-1 cursor-pointer disabled:opacity-40"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  Demo
-                </button>
-              </div>
-              <button
-                onClick={onNewBlankCase}
-                disabled={busyAction !== null || nodes.length === 0}
-                className="w-full py-1.5 px-2.5 rounded-lg text-xs font-medium bg-[#1a130e] hover:bg-[#2a1f16] text-[#dfd0b6] border border-[#4a3726] flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 transition"
-              >
-                <Eraser className="w-3.5 h-3.5 text-red-400" />
-                Start Blank Board (Clear All)
-              </button>
-            </div>
-
-            {/* File Upload (.txt / .md / .pdf) */}
-            <div className="rounded-xl border border-dashed border-[#5c4530] hover:border-amber-400/60 bg-[#1e1711] p-4 text-center space-y-2 transition">
+            {/* Multi-File Upload (.pdf / .txt / .md) — Primary Real-World Workflow */}
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragOverZone(true);
+              }}
+              onDragLeave={() => setDragOverZone(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDragOverZone(false);
+                const dropped = Array.from(e.dataTransfer.files || []).filter((f) =>
+                  /\.(pdf|txt|md)$/i.test(f.name)
+                );
+                if (dropped.length > 0) onIngestFiles(dropped);
+              }}
+              className={`rounded-xl border border-dashed p-4 text-center space-y-2 transition ${
+                dragOverZone
+                  ? 'border-amber-400 bg-amber-950/30'
+                  : 'border-[#5c4530] hover:border-amber-400/60 bg-[#1e1711]'
+              }`}
+            >
               <Upload className="w-5 h-5 text-amber-400 mx-auto" />
-              <div className="text-xs font-medium text-[#f3ead8]">
-                Pin PDF, TXT, or Markdown Evidence
+              <div className="text-xs font-semibold text-[#f3ead8]">
+                Upload One or Multiple PDFs / Docs
               </div>
-              <p className="text-[11px] text-[#9c876f]">
-                Entities, links &amp; conflicts are extracted directly into the `.rl` file.
+              <p className="text-[11px] text-[#9c876f] leading-relaxed">
+                Drop or select multiple <code className="font-mono-code">.pdf</code>,{' '}
+                <code className="font-mono-code">.txt</code>, or{' '}
+                <code className="font-mono-code">.md</code> files—entities, trails &amp;
+                conflicts cross-link automatically across files in Relate.
               </p>
               <button
                 onClick={() => uploadRef.current?.click()}
                 disabled={busyAction !== null}
-                className="px-3 py-1.5 rounded-lg text-xs font-medium bg-[#2a2017] hover:bg-[#3a2c20] text-[#f3ead8] border border-[#523d2b] cursor-pointer disabled:opacity-50"
+                className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-red-700 hover:bg-red-600 text-white border border-red-400/30 cursor-pointer disabled:opacity-50 transition"
               >
-                {busyAction === 'ingest' ? 'Extracting...' : 'Choose File'}
+                {busyAction === 'ingest' ? 'Extracting & Cross-Linking...' : 'Choose Files'}
               </button>
               <input
                 ref={uploadRef}
                 type="file"
                 accept=".txt,.md,.pdf"
+                multiple
                 className="hidden"
                 onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) onIngestFile(f);
+                  const list = e.target.files ? Array.from(e.target.files) : [];
+                  if (list.length > 0) onIngestFiles(list);
                   e.target.value = '';
                 }}
               />
@@ -743,9 +766,73 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                 disabled={busyAction !== null || !docTitle.trim() || docText.trim().length < 10}
                 className="w-full py-2 px-3 rounded-lg text-xs font-semibold bg-amber-700 hover:bg-amber-600 text-[#fffbeb] cursor-pointer disabled:opacity-40 transition"
               >
-                {busyAction === 'ingest' ? 'Extracting & Pinning to .rl...' : 'Pin Evidence Into Relate'}
+                {busyAction === 'ingest' ? 'Extracting & Pinning to .rl...' : 'Pin Text Into Relate'}
               </button>
             </form>
+
+            {/* Case Management & Optional Demo Controls */}
+            {isDemoCase ? (
+              <div className="rounded-xl border border-red-500/40 bg-red-950/25 p-3 space-y-2">
+                <div className="font-typewriter text-xs text-red-200 flex items-center gap-1.5">
+                  <FileWarning className="w-4 h-4 text-red-400" />
+                  HARBORVIEW SAMPLE CONTROLS
+                </div>
+                <p className="text-[11px] text-[#e5d6be] leading-relaxed">
+                  Pin the holdback whistleblower memo to reveal conflicts &amp; the $350K
+                  trust wire, or clear the board for your own investigation.
+                </p>
+                <div className="flex gap-2">
+                  <button
+                    onClick={onDropLeakedMemo}
+                    disabled={busyAction !== null || leakedMemoIngested}
+                    className="flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold bg-red-700 hover:bg-red-600 text-white disabled:opacity-40 cursor-pointer transition"
+                  >
+                    {leakedMemoIngested ? 'Memo Pinned ✓' : 'Drop Leaked Memo'}
+                  </button>
+                  <button
+                    onClick={onResetDemo}
+                    disabled={busyAction !== null}
+                    title="Reset back to the 5-document Harborview sample case"
+                    className="py-1.5 px-2.5 rounded-lg text-xs font-medium bg-[#291f17] hover:bg-[#382a1f] text-[#efe3cd] border border-[#4f3b2a] flex items-center gap-1 cursor-pointer disabled:opacity-40"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    Reset
+                  </button>
+                </div>
+                <button
+                  onClick={onNewBlankCase}
+                  disabled={busyAction !== null}
+                  className="w-full py-1.5 px-2.5 rounded-lg text-xs font-medium bg-[#1a130e] hover:bg-[#2a1f16] text-[#dfd0b6] border border-[#4a3726] flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 transition"
+                >
+                  <Eraser className="w-3.5 h-3.5 text-red-400" />
+                  Start Blank Investigation
+                </button>
+              </div>
+            ) : (
+              <div className="rounded-xl border border-[#3a2c20] bg-[#1a130e] p-3 space-y-2">
+                <div className="font-typewriter text-[11px] text-[#b59e82]">
+                  CASEBOARD CONTROLS
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    onClick={onNewBlankCase}
+                    disabled={busyAction !== null || nodes.length === 0}
+                    className="flex-1 py-1.5 px-2.5 rounded-lg text-xs font-medium bg-[#241b13] hover:bg-[#31251b] text-[#dfd0b6] border border-[#4a3726] flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 transition"
+                  >
+                    <Eraser className="w-3.5 h-3.5 text-red-400" />
+                    Clear Board
+                  </button>
+                  <button
+                    onClick={onResetDemo}
+                    disabled={busyAction !== null}
+                    className="flex-1 py-1.5 px-2.5 rounded-lg text-xs font-medium bg-[#241b13] hover:bg-[#31251b] text-[#dfd0b6] border border-[#4a3726] flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 transition"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5 text-amber-400" />
+                    Load Sample
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>

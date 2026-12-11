@@ -33,6 +33,7 @@ export interface GraphResponse {
   nodes: GraphNode[];
   edges: GraphEdge[];
   stats: GraphStats;
+  is_demo_case: boolean;
   leaked_memo_ingested: boolean;
   cypher_log: CypherLogEntry[];
 }
@@ -134,6 +135,18 @@ export interface IngestResponse {
   added_relationships: number;
   added_claims: number;
   added_contradictions: number;
+  highlight_node_ids: string[];
+  cypher_log: CypherLogEntry[];
+}
+
+export interface BatchIngestResponse {
+  files_processed: number;
+  results: IngestResponse[];
+  errors: string[];
+  total_added_entities: number;
+  total_added_relationships: number;
+  total_added_claims: number;
+  total_added_contradictions: number;
   highlight_node_ids: string[];
   cypher_log: CypherLogEntry[];
 }

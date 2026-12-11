@@ -238,26 +238,50 @@ export function App() {
     [refreshCase, handleHighlight, showToast]
   );
 
-  const handleIngestFile = useCallback(
-    async (file: File) => {
+  const handleIngestFiles = useCallback(
+    async (files: File[]) => {
+      if (files.length === 0) return;
       setBusyAction('ingest');
       try {
-        const res = await api.ingestFile(file);
+        const res = await api.ingestFiles(files);
         await refreshCase(false);
         setCypherLogs(res.cypher_log);
-        handleHighlight(
-          res.highlight_node_ids,
-          [],
-          `Uploaded "${res.doc_title}" (+${res.added_entities} entities)`
+        const entityOnlyIds = res.highlight_node_ids.filter(
+          (id) => !id.startsWith('doc_') && !id.startsWith('claim_')
         );
-        showToast(`Ingested "${res.doc_title}" into Relate.`);
+        if (entityOnlyIds.length > 0 && res.files_processed <= 3) {
+          handleHighlight(
+            entityOnlyIds,
+            [],
+            `Pinned ${res.files_processed} file${res.files_processed > 1 ? 's' : ''} (+${res.total_added_entities} entities, +${res.total_added_relationships} links)`
+          );
+        } else {
+          handleClearHighlight();
+        }
+        const errNote = res.errors.length > 0 ? ` (${res.errors.length} skipped)` : '';
+        showToast(
+          `Pinned ${res.files_processed} file${res.files_processed > 1 ? 's' : ''} into Relate (+${res.total_added_entities} entities, +${res.total_added_relationships} links${res.total_added_contradictions > 0 ? `, ${res.total_added_contradictions} conflict(s)` : ''})${errNote}.`
+        );
       } catch (err: unknown) {
         showToast(err instanceof Error ? err.message : 'File upload failed', 'error');
       } finally {
         setBusyAction(null);
       }
     },
-    [refreshCase, handleHighlight, showToast]
+    [refreshCase, handleHighlight, handleClearHighlight, showToast]
+  );
+
+  const handleRenameCase = useCallback(
+    async (newName: string) => {
+      try {
+        const g = await api.renameCase(newName);
+        setGraph(g);
+        showToast(`Renamed investigation to "${g.case_name}".`);
+      } catch (err: unknown) {
+        showToast(err instanceof Error ? err.message : 'Rename failed', 'error');
+      }
+    },
+    [showToast]
   );
 
   const handleAsk = useCallback(
@@ -313,12 +337,15 @@ export function App() {
         activeFile={graph?.active_file || 'active_case.rl'}
         stats={graph?.stats}
         health={health}
+        isDemoCase={graph?.is_demo_case ?? false}
         leakedMemoIngested={graph?.leaked_memo_ingested ?? false}
         contradictionCount={redFlags?.contradictions.length ?? 0}
         busyAction={busyAction}
         onDropLeakedMemo={handleDropLeakedMemo}
         onResetDemo={handleResetDemo}
         onNewBlankCase={handleNewBlankCase}
+        onUploadFiles={handleIngestFiles}
+        onRenameCase={handleRenameCase}
         onImportRl={handleImportRl}
       />
 
@@ -330,6 +357,7 @@ export function App() {
             onTabChange={setActiveTab}
             nodes={graph?.nodes || []}
             redFlags={redFlags}
+            isDemoCase={graph?.is_demo_case ?? false}
             leakedMemoIngested={graph?.leaked_memo_ingested ?? false}
             pathSource={pathSource}
             pathTarget={pathTarget}
@@ -343,7 +371,7 @@ export function App() {
             onSelectNode={handleSelectNode}
             onAsk={handleAsk}
             onIngestText={handleIngestText}
-            onIngestFile={handleIngestFile}
+            onIngestFiles={handleIngestFiles}
             onDropLeakedMemo={handleDropLeakedMemo}
             onResetDemo={handleResetDemo}
             onNewBlankCase={handleNewBlankCase}
@@ -379,7 +407,7 @@ export function App() {
               setActiveTab('ingest');
               setIngestFocusSignal((n) => n + 1);
             }}
-            onUploadFile={handleIngestFile}
+            onUploadFiles={handleIngestFiles}
             onLoadSampleCase={handleResetDemo}
           />
 

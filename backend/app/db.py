@@ -188,6 +188,7 @@ class RedStringDB:
         nodes: list[GraphNode] = []
         by_label: dict[str, int] = {}
         leaked_memo_ingested = False
+        has_demo_seed_doc = False
 
         for row in node_rows:
             labels = row.get("labels") or ["Entity"]
@@ -198,6 +199,8 @@ class RedStringDB:
                 continue
             if nid == "doc_leaked_memo":
                 leaked_memo_ingested = True
+            if nid == "doc_council_minutes":
+                has_demo_seed_doc = True
             by_label[label] = by_label.get(label, 0) + 1
             nodes.append(
                 GraphNode(
@@ -241,6 +244,7 @@ class RedStringDB:
                 total_edges=len(edges),
                 by_label=by_label,
             ),
+            is_demo_case=has_demo_seed_doc and self.case_name == "The Harborview Transit Contract",
             leaked_memo_ingested=leaked_memo_ingested,
             cypher_log=log,
         )

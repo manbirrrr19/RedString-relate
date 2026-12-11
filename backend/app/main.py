@@ -24,6 +24,7 @@ from .extractor import extract_document, get_gemini_model, is_gemini_configured
 from .models import (
     AskRequest,
     AskResponse,
+    BatchIngestResponse,
     GraphResponse,
     HealthResponse,
     IngestResponse,
@@ -31,6 +32,7 @@ from .models import (
     NodeEvidenceResponse,
     PathResponse,
     RedFlagsResponse,
+    RenameCaseRequest,
 )
 from .qa import answer_case_question
 from .seed import CASE_NAME, LEAKED_MEMO_DOCUMENT, seed_database
@@ -149,6 +151,14 @@ def ingest_text(payload: IngestTextRequest) -> IngestResponse:
     )
 
 
+def _extract_text_from_bytes(filename: str, raw_bytes: bytes) -> str:
+    if filename.lower().endswith(".pdf"):
+        reader = PdfReader(io.BytesIO(raw_bytes))
+        extracted_pages = [page.extract_text() or "" for page in reader.pages]
+        return "\n\n".join(extracted_pages).strip()
+    return raw_bytes.decode("utf-8", errors="replace").strip()
+
+
 @app.post("/api/ingest/file", response_model=IngestResponse)
 async def ingest_file(
     file: UploadFile = File(...),
@@ -161,18 +171,13 @@ async def ingest_file(
     if not raw_bytes:
         raise HTTPException(status_code=400, detail="Uploaded file is empty.")
 
-    if filename.lower().endswith(".pdf"):
-        try:
-            reader = PdfReader(io.BytesIO(raw_bytes))
-            extracted_pages = [page.extract_text() or "" for page in reader.pages]
-            text = "\n\n".join(extracted_pages).strip()
-        except Exception as exc:
-            raise HTTPException(status_code=400, detail=f"Could not parse PDF: {exc}") from exc
-    else:
-        text = raw_bytes.decode("utf-8", errors="replace").strip()
+    try:
+        text = _extract_text_from_bytes(filename, raw_bytes)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Could not parse file '{filename}': {exc}") from exc
 
     if len(text) < 10:
-        raise HTTPException(status_code=400, detail="Not enough readable text extracted from file.")
+        raise HTTPException(status_code=400, detail=f"Not enough readable text extracted from '{filename}'.")
 
     doc_title = title.strip() or Path(filename).stem.replace("_", " ").replace("-", " ").title()
     active = get_db()
@@ -188,6 +193,78 @@ async def ingest_file(
         extraction=extraction,
         mode=mode,
     )
+
+
+@app.post("/api/ingest/files", response_model=BatchIngestResponse)
+async def ingest_files_batch(
+    files: list[UploadFile] = File(...),
+    date: str = Form(default="2026-03-26"),
+    source_type: str = Form(default="Uploaded Document"),
+) -> BatchIngestResponse:
+    """Ingest multiple PDF, TXT, or Markdown files in sequence so entities & claims cross-link across files."""
+    if not files:
+        raise HTTPException(status_code=400, detail="Please select at least one file to upload.")
+
+    active = get_db()
+    results: list[IngestResponse] = []
+    errors: list[str] = []
+    all_highlights: list[str] = []
+    all_logs = []
+
+    for upload in files:
+        filename = upload.filename or "uploaded_document.txt"
+        try:
+            raw_bytes = await upload.read()
+            if not raw_bytes:
+                errors.append(f"{filename}: file is empty")
+                continue
+            text = _extract_text_from_bytes(filename, raw_bytes)
+            if len(text) < 10:
+                errors.append(f"{filename}: not enough readable text (scanned image PDF?)")
+                continue
+
+            doc_title = Path(filename).stem.replace("_", " ").replace("-", " ").title()
+            # Re-fetch existing graph context on each file so file #2/#3 cross-link with file #1!
+            context = active.get_existing_context_for_extraction()
+            extraction, mode = extract_document(title=doc_title, text=text, existing_context=context)
+            doc_id = slugify_id("doc", f"{doc_title}_{uuid.uuid4().hex[:6]}")
+            res = active.upsert_document_extraction(
+                doc_id=doc_id,
+                title=doc_title,
+                date=date,
+                source_type=source_type,
+                text=text,
+                extraction=extraction,
+                mode=mode,
+            )
+            results.append(res)
+            all_highlights.extend(res.highlight_node_ids)
+            all_logs.extend(res.cypher_log)
+        except Exception as exc:
+            errors.append(f"{filename}: {exc}")
+
+    if not results and errors:
+        raise HTTPException(status_code=400, detail="; ".join(errors))
+
+    return BatchIngestResponse(
+        files_processed=len(results),
+        results=results,
+        errors=errors,
+        total_added_entities=sum(r.added_entities for r in results),
+        total_added_relationships=sum(r.added_relationships for r in results),
+        total_added_claims=sum(r.added_claims for r in results),
+        total_added_contradictions=sum(r.added_contradictions for r in results),
+        highlight_node_ids=list(dict.fromkeys(all_highlights)),
+        cypher_log=all_logs,
+    )
+
+
+@app.patch("/api/case/rename", response_model=GraphResponse)
+def rename_case(payload: RenameCaseRequest) -> GraphResponse:
+    """Rename the active investigation (used in UI header and exported `.rl` filename)."""
+    active = get_db()
+    active.case_name = payload.case_name.strip()
+    return active.get_full_graph()
 
 
 @app.post("/api/demo/drop-leaked-memo", response_model=IngestResponse)

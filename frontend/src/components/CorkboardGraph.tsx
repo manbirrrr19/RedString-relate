@@ -26,7 +26,7 @@ interface CorkboardGraphProps {
   onSelectNode: (nodeId: string) => void;
   onClearHighlight: () => void;
   onOpenIngest: () => void;
-  onUploadFile: (file: File) => void;
+  onUploadFiles: (files: File[]) => void;
   onLoadSampleCase: () => void;
 }
 
@@ -98,12 +98,13 @@ export const CorkboardGraph: React.FC<CorkboardGraphProps> = ({
   onSelectNode,
   onClearHighlight,
   onOpenIngest,
-  onUploadFile,
+  onUploadFiles,
   onLoadSampleCase,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const cyRef = useRef<Core | null>(null);
   const emptyUploadRef = useRef<HTMLInputElement>(null);
+  const [dragOverBoard, setDragOverBoard] = useState(false);
 
   const [visibleLabels, setVisibleLabels] = useState<Set<string>>(
     () => new Set(['Person', 'Organization', 'Event'])
@@ -629,7 +630,38 @@ export const CorkboardGraph: React.FC<CorkboardGraphProps> = ({
   };
 
   return (
-    <div className="relative flex-1 h-full corkboard-bg overflow-hidden">
+    <div
+      className="relative flex-1 h-full corkboard-bg overflow-hidden"
+      onDragOver={(e) => {
+        e.preventDefault();
+        if (!dragOverBoard) setDragOverBoard(true);
+      }}
+      onDragLeave={(e) => {
+        if (e.currentTarget === e.target) setDragOverBoard(false);
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        setDragOverBoard(false);
+        const dropped = Array.from(e.dataTransfer.files || []).filter((f) =>
+          /\.(pdf|txt|md)$/i.test(f.name)
+        );
+        if (dropped.length > 0) onUploadFiles(dropped);
+      }}
+    >
+      {/* Drag-and-drop multi-PDF overlay */}
+      {dragOverBoard && (
+        <div className="pointer-events-none absolute inset-4 z-40 rounded-2xl border-2 border-dashed border-amber-400 bg-[#18120d]/85 backdrop-blur-sm flex items-center justify-center">
+          <div className="text-center space-y-1.5">
+            <Upload className="w-8 h-8 text-amber-400 mx-auto" />
+            <div className="font-typewriter text-base text-[#f8eedb]">
+              Drop PDF, TXT, or Markdown Files to Pin
+            </div>
+            <div className="text-xs text-[#cbb89d]">
+              Multiple files are cross-linked automatically in Relate
+            </div>
+          </div>
+        </div>
+      )}
       {/* Subtle Detective Spotlight lamp dimmer overlay when a trail is active */}
       {hasHighlight && (
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_62%_58%_at_50%_48%,transparent_25%,rgba(10,6,3,0.45)_100%)] z-[1] transition-opacity duration-300" />
@@ -659,16 +691,17 @@ export const CorkboardGraph: React.FC<CorkboardGraphProps> = ({
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-red-700 hover:bg-red-600 text-white border border-red-400/30 cursor-pointer transition"
               >
                 <Upload className="w-3.5 h-3.5" />
-                Upload PDF / TXT
+                Upload PDFs / Docs
               </button>
               <input
                 ref={emptyUploadRef}
                 type="file"
                 accept=".txt,.md,.pdf"
+                multiple
                 className="hidden"
                 onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) onUploadFile(f);
+                  const list = e.target.files ? Array.from(e.target.files) : [];
+                  if (list.length > 0) onUploadFiles(list);
                   e.target.value = '';
                 }}
               />
