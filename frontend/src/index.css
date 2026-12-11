@@ -1,0 +1,77 @@
+@import "tailwindcss";
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    background-color: #14100c;
+    color: #f3ead8;
+    font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  }
+
+  /* Warm espresso scrollbar */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: #14100c;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: #3b2d21;
+    border-radius: 9999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: #574230;
+  }
+}
+
+.font-typewriter {
+  font-family: 'Special Elite', 'IBM Plex Mono', ui-monospace, monospace;
+}
+
+.font-mono-code {
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+}
+
+/* Realistic late-night noir corkboard: speckled warm cork + overhead desk-lamp spotlight + moody edge vignette */
+.corkboard-bg {
+  background-color: #6b4829;
+  background-image:
+    /* Overhead warm desk lamp glow + dark room edge vignette */
+    radial-gradient(
+      ellipse 72% 68% at 50% 45%,
+      rgba(245, 200, 128, 0.22) 0%,
+      rgba(115, 74, 38, 0.14) 44%,
+      rgba(18, 11, 6, 0.72) 100%
+    ),
+    /* Organic SVG cork speckle & porous grain */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0.34 0 0 0 0.24  0.22 0 0 0 0.14  0.10 0 0 0 0.06  0 0 0 0.42 0'/%3E%3C/filter%3E%3Crect width='180' height='180' fill='%23785130'/%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3Cg fill='%23472c16' fill-opacity='0.28'%3E%3Ccircle cx='18' cy='24' r='1.5'/%3E%3Ccircle cx='62' cy='14' r='1.1'/%3E%3Ccircle cx='115' cy='42' r='1.8'/%3E%3Ccircle cx='152' cy='18' r='1.2'/%3E%3Ccircle cx='35' cy='86' r='1.6'/%3E%3Ccircle cx='94' cy='98' r='1.3'/%3E%3Ccircle cx='144' cy='112' r='1.7'/%3E%3Ccircle cx='22' cy='148' r='1.4'/%3E%3Ccircle cx='82' cy='162' r='1.9'/%3E%3Ccircle cx='164' cy='156' r='1.2'/%3E%3C/g%3E%3Cg fill='%23c99b68' fill-opacity='0.22'%3E%3Ccircle cx='48' cy='38' r='1.3'/%3E%3Ccircle cx='130' cy='68' r='1.4'/%3E%3Ccircle cx='72' cy='128' r='1.2'/%3E%3Ccircle cx='16' cy='108' r='1.1'/%3E%3Ccircle cx='118' cy='146' r='1.5'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 100% 100%, 180px 180px;
+  box-shadow:
+    inset 0 0 0 8px #332012,
+    inset 0 0 0 10px #4f331d,
+    inset 0 0 42px rgba(0, 0, 0, 0.72);
+}
+
+/* Vintage rubber stamp styling for Evidence Drawer & alerts */
+.detective-stamp {
+  font-family: 'Special Elite', ui-monospace, monospace;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  border-width: 2px;
+  border-style: solid;
+  transform: rotate(-4deg);
+  box-shadow: inset 0 0 0 1px currentColor;
+  opacity: 0.9;
+}
+
+/* Subtle paper lined card look */
+.dossier-paper {
+  background: linear-gradient(180deg, #251d16 0%, #1d1611 100%);
+  border-color: rgba(180, 145, 98, 0.25);
+}

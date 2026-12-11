@@ -1,0 +1,268 @@
+"""FastAPI server for RedString — Investigative Graph Corkboard powered by Relate by Neo4j."""
+
+from __future__ import annotations
+
+import io
+import os
+import shutil
+import tempfile
+import uuid
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+import relate
+from dotenv import load_dotenv
+from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from pypdf import PdfReader
+
+from .db import RedStringDB, slugify_id
+from .extractor import extract_document, get_gemini_model, is_gemini_configured
+from .models import (
+    AskRequest,
+    AskResponse,
+    GraphResponse,
+    HealthResponse,
+    IngestResponse,
+    IngestTextRequest,
+    NodeEvidenceResponse,
+    PathResponse,
+    RedFlagsResponse,
+)
+from .qa import answer_case_question
+from .seed import CASE_NAME, LEAKED_MEMO_DOCUMENT, seed_database
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DATA_DIR = PROJECT_ROOT / "data"
+SEED_CASE_PATH = DATA_DIR / "harborview_case.rl"
+ACTIVE_CASE_PATH = DATA_DIR / "active_case.rl"
+
+load_dotenv(PROJECT_ROOT / "backend" / ".env")
+
+
+def _ensure_active_case() -> RedStringDB:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    if not SEED_CASE_PATH.exists():
+        seeded = seed_database(SEED_CASE_PATH, include_leaked_memo=False)
+        seeded.close()
+    if not ACTIVE_CASE_PATH.exists():
+        shutil.copy2(SEED_CASE_PATH, ACTIVE_CASE_PATH)
+    return RedStringDB(ACTIVE_CASE_PATH, case_name=CASE_NAME)
+
+
+db: RedStringDB | None = None
+
+
+def get_db() -> RedStringDB:
+    global db
+    if db is None:
+        db = _ensure_active_case()
+    return db
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    global db
+    get_db()
+    yield
+    if db is not None:
+        db.close(shutdown_executor=True)
+        db = None
+
+
+app = FastAPI(
+    title="RedString API",
+    description="Investigative Research & Due Diligence Corkboard powered by Relate by Neo4j",
+    version="1.0.0",
+    lifespan=lifespan,
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.get("/api/health", response_model=HealthResponse)
+def health() -> HealthResponse:
+    active = get_db()
+    return HealthResponse(
+        status="ok",
+        relate_version=getattr(relate, "__version__", "1.6.0"),
+        active_case=active.case_name,
+        gemini_configured=is_gemini_configured(),
+        gemini_model=get_gemini_model(),
+    )
+
+
+@app.get("/api/graph", response_model=GraphResponse)
+def get_graph() -> GraphResponse:
+    return get_db().get_full_graph()
+
+
+@app.get("/api/node/{node_id}", response_model=NodeEvidenceResponse)
+def get_node_evidence(node_id: str) -> NodeEvidenceResponse:
+    result = get_db().get_entity_evidence(node_id)
+    if result is None:
+        raise HTTPException(status_code=404, detail=f"Node '{node_id}' not found")
+    return result
+
+
+@app.get("/api/path", response_model=PathResponse)
+def find_path(
+    source: str = Query(..., description="Source entity ID"),
+    target: str = Query(..., description="Target entity ID"),
+    max_hops: int = Query(5, ge=1, le=6),
+) -> PathResponse:
+    return get_db().find_hidden_link(source_id=source, target_id=target, max_hops=max_hops)
+
+
+@app.get("/api/red-flags", response_model=RedFlagsResponse)
+def red_flags() -> RedFlagsResponse:
+    return get_db().detect_red_flags()
+
+
+@app.post("/api/ingest/text", response_model=IngestResponse)
+def ingest_text(payload: IngestTextRequest) -> IngestResponse:
+    active = get_db()
+    context = active.get_existing_context_for_extraction()
+    extraction, mode = extract_document(
+        title=payload.title,
+        text=payload.text,
+        existing_context=context,
+    )
+    doc_id = slugify_id("doc", f"{payload.title}_{uuid.uuid4().hex[:6]}")
+    return active.upsert_document_extraction(
+        doc_id=doc_id,
+        title=payload.title,
+        date=payload.date,
+        source_type=payload.source_type,
+        text=payload.text,
+        extraction=extraction,
+        mode=mode,
+    )
+
+
+@app.post("/api/ingest/file", response_model=IngestResponse)
+async def ingest_file(
+    file: UploadFile = File(...),
+    title: str = Form(default=""),
+    date: str = Form(default="2026-03-26"),
+    source_type: str = Form(default="Uploaded File"),
+) -> IngestResponse:
+    filename = file.filename or "uploaded_document.txt"
+    raw_bytes = await file.read()
+    if not raw_bytes:
+        raise HTTPException(status_code=400, detail="Uploaded file is empty.")
+
+    if filename.lower().endswith(".pdf"):
+        try:
+            reader = PdfReader(io.BytesIO(raw_bytes))
+            extracted_pages = [page.extract_text() or "" for page in reader.pages]
+            text = "\n\n".join(extracted_pages).strip()
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"Could not parse PDF: {exc}") from exc
+    else:
+        text = raw_bytes.decode("utf-8", errors="replace").strip()
+
+    if len(text) < 10:
+        raise HTTPException(status_code=400, detail="Not enough readable text extracted from file.")
+
+    doc_title = title.strip() or Path(filename).stem.replace("_", " ").replace("-", " ").title()
+    active = get_db()
+    context = active.get_existing_context_for_extraction()
+    extraction, mode = extract_document(title=doc_title, text=text, existing_context=context)
+    doc_id = slugify_id("doc", f"{doc_title}_{uuid.uuid4().hex[:6]}")
+    return active.upsert_document_extraction(
+        doc_id=doc_id,
+        title=doc_title,
+        date=date,
+        source_type=source_type,
+        text=text,
+        extraction=extraction,
+        mode=mode,
+    )
+
+
+@app.post("/api/demo/drop-leaked-memo", response_model=IngestResponse)
+def drop_leaked_memo() -> IngestResponse:
+    """One-click demo reveal: ingests the holdback whistleblower memo into the active `.rl` case."""
+    active = get_db()
+    doc = LEAKED_MEMO_DOCUMENT
+    return active.upsert_document_extraction(
+        doc_id=doc["doc_id"],
+        title=doc["title"],
+        date=doc["date"],
+        source_type=doc["source_type"],
+        text=doc["text"],
+        extraction=doc["extraction"],
+        mode="demo_fixture",
+    )
+
+
+@app.post("/api/demo/reset", response_model=GraphResponse)
+def reset_demo_case() -> GraphResponse:
+    """Reset the active case back to the clean 5-document Harborview investigation."""
+    active = get_db()
+    active.close()
+    if not SEED_CASE_PATH.exists():
+        seeded = seed_database(SEED_CASE_PATH, include_leaked_memo=False)
+        seeded.close()
+    shutil.copy2(SEED_CASE_PATH, ACTIVE_CASE_PATH)
+    active.reopen(ACTIVE_CASE_PATH, case_name=CASE_NAME)
+    return active.get_full_graph()
+
+
+@app.post("/api/ask", response_model=AskResponse)
+def ask_case(payload: AskRequest) -> AskResponse:
+    return answer_case_question(get_db(), payload.question)
+
+
+@app.get("/api/case/export")
+def export_case_file() -> FileResponse:
+    """Download the live portable single-file `.rl` Relate graph store."""
+    active = get_db()
+    export_dir = Path(tempfile.gettempdir()) / "redstring_exports"
+    export_path = active.export_snapshot(export_dir / "redstring_case.rl")
+    return FileResponse(
+        path=str(export_path),
+        media_type="application/octet-stream",
+        filename="redstring_case.rl",
+    )
+
+
+@app.post("/api/case/import", response_model=GraphResponse)
+async def import_case_file(file: UploadFile = File(...)) -> GraphResponse:
+    """Load an external `.rl` Relate graph file into RedString."""
+    filename = file.filename or "imported_case.rl"
+    if not filename.lower().endswith(".rl"):
+        raise HTTPException(status_code=400, detail="Please upload a valid Relate `.rl` database file.")
+
+    raw_bytes = await file.read()
+    if not raw_bytes:
+        raise HTTPException(status_code=400, detail="Uploaded `.rl` file is empty.")
+
+    uploads_dir = DATA_DIR / "uploads"
+    uploads_dir.mkdir(parents=True, exist_ok=True)
+    tmp_path = uploads_dir / f"validate_{uuid.uuid4().hex[:8]}.rl"
+    tmp_path.write_bytes(raw_bytes)
+
+    # Validate it opens cleanly as a Relate graph before swapping active case
+    try:
+        test_conn = relate.connect(str(tmp_path))
+        test_conn.execute("MATCH (n) RETURN count(n) AS cnt").data()
+        test_conn.close()
+    except Exception as exc:
+        tmp_path.unlink(missing_ok=True)
+        raise HTTPException(status_code=400, detail=f"Invalid Relate `.rl` file: {exc}") from exc
+
+    active = get_db()
+    active.close()
+    shutil.move(str(tmp_path), str(ACTIVE_CASE_PATH))
+    pretty_name = Path(filename).stem.replace("_", " ").replace("-", " ").title()
+    active.reopen(ACTIVE_CASE_PATH, case_name=pretty_name)
+    return active.get_full_graph()

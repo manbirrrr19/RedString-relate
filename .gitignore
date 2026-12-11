@@ -1,0 +1,17 @@
+# Python
+backend/.venv/
+**/__pycache__/
+*.pyc
+backend/.env
+.pytest_cache/
+
+# Node
+frontend/node_modules/
+frontend/dist/
+*.tsbuildinfo
+
+# OS & temporary runtime files
+.DS_Store
+data/uploads/
+data/active_case.rl
+data/active_case.rl.*
