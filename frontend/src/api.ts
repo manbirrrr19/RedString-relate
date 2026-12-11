@@ -67,6 +67,12 @@ export const api = {
   resetDemo: () =>
     requestJson<GraphResponse>('/api/demo/reset', { method: 'POST' }),
 
+  newBlankCase: (caseName = 'Untitled Investigation') =>
+    requestJson<GraphResponse>(
+      `/api/case/new?case_name=${encodeURIComponent(caseName)}`,
+      { method: 'POST' }
+    ),
+
   askCase: (question: string) =>
     requestJson<AskResponse>('/api/ask', {
       method: 'POST',

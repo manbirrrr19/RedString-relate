@@ -3,9 +3,11 @@ import cytoscape, { type Core, type ElementDefinition } from 'cytoscape';
 import {
   Eye,
   EyeOff,
+  FilePlus2,
   Filter,
   Maximize2,
   RefreshCw,
+  RotateCcw,
   Search,
   Tag,
   X,
@@ -22,6 +24,8 @@ interface CorkboardGraphProps {
   highlightBanner?: string | null;
   onSelectNode: (nodeId: string) => void;
   onClearHighlight: () => void;
+  onOpenIngest: () => void;
+  onLoadSampleCase: () => void;
 }
 
 const ALL_LABELS = ['Person', 'Organization', 'Event', 'Claim', 'Document'] as const;
@@ -91,6 +95,8 @@ export const CorkboardGraph: React.FC<CorkboardGraphProps> = ({
   highlightBanner,
   onSelectNode,
   onClearHighlight,
+  onOpenIngest,
+  onLoadSampleCase,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const cyRef = useRef<Core | null>(null);
@@ -627,6 +633,41 @@ export const CorkboardGraph: React.FC<CorkboardGraphProps> = ({
 
       {/* Cytoscape Corkboard Canvas */}
       <div ref={containerRef} className="w-full h-full relative z-[2]" />
+
+      {/* Clean Empty Corkboard State */}
+      {nodes.length === 0 && (
+        <div className="absolute inset-0 z-10 flex items-center justify-center p-6 pointer-events-none">
+          <div className="pointer-events-auto max-w-md w-full rounded-2xl border border-[#5a432d] bg-[#18120d]/92 backdrop-blur-md p-6 text-center shadow-2xl shadow-black/80 space-y-3.5">
+            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-red-500 to-red-800 mx-auto flex items-center justify-center shadow-lg ring-2 ring-red-400/30">
+              <span className="w-2.5 h-2.5 rounded-full bg-red-100/80" />
+            </div>
+            <h2 className="font-typewriter text-lg text-[#f8eedb] tracking-wide">
+              Blank Caseboard Ready
+            </h2>
+            <p className="text-xs text-[#cbb89d] leading-relaxed">
+              This is a fresh, empty Relate (<code className="font-mono-code text-amber-200">.rl</code>)
+              graph. Paste an article or upload a PDF/TXT file to start pinning people,
+              organizations, and leads—or reload the Harborview demo anytime.
+            </p>
+            <div className="flex items-center justify-center gap-2.5 pt-1">
+              <button
+                onClick={onOpenIngest}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-red-700 hover:bg-red-600 text-white border border-red-400/30 cursor-pointer transition"
+              >
+                <FilePlus2 className="w-3.5 h-3.5" />
+                Pin First Document
+              </button>
+              <button
+                onClick={onLoadSampleCase}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium bg-[#291f17] hover:bg-[#382a1f] text-[#efe3cd] border border-[#4f3b2a] cursor-pointer transition"
+              >
+                <RotateCcw className="w-3.5 h-3.5 text-amber-400" />
+                Load Sample Case
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Top-Left Toolbar: Pushpin Legend Filters + Quick Search */}
       <div className="absolute top-4 left-4 right-36 flex flex-wrap items-center gap-2 z-10 pointer-events-none">

@@ -85,3 +85,14 @@ def test_demo_drop_ask_ingest_export_and_reset_flow(client: TestClient) -> None:
     reset = client.post("/api/demo/reset")
     assert reset.status_code == 200
     assert reset.json()["leaked_memo_ingested"] is False
+
+    blank = client.post("/api/case/new")
+    assert blank.status_code == 200
+    blank_data = blank.json()
+    assert blank_data["stats"]["total_nodes"] == 0
+    assert blank_data["stats"]["total_edges"] == 0
+    assert blank_data["case_name"] == "Untitled Investigation"
+
+    restored = client.post("/api/demo/reset")
+    assert restored.status_code == 200
+    assert restored.json()["stats"]["total_nodes"] == 22

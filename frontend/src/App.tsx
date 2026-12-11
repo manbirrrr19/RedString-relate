@@ -189,6 +189,25 @@ export function App() {
     }
   }, [refreshCase, handleClearHighlight, showToast]);
 
+  const handleNewBlankCase = useCallback(async () => {
+    setBusyAction('new');
+    try {
+      await api.newBlankCase('Untitled Investigation');
+      await refreshCase(false);
+      setPathResult(null);
+      setAskHistory([]);
+      setSelectedNodeId(null);
+      setEvidence(null);
+      handleClearHighlight();
+      setActiveTab('ingest');
+      showToast('Started a fresh blank .rl corkboard.');
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : 'Could not clear board', 'error');
+    } finally {
+      setBusyAction(null);
+    }
+  }, [refreshCase, handleClearHighlight, showToast]);
+
   const handleIngestText = useCallback(
     async (payload: {
       title: string;
@@ -298,6 +317,7 @@ export function App() {
         busyAction={busyAction}
         onDropLeakedMemo={handleDropLeakedMemo}
         onResetDemo={handleResetDemo}
+        onNewBlankCase={handleNewBlankCase}
         onImportRl={handleImportRl}
       />
 
@@ -325,6 +345,7 @@ export function App() {
             onIngestFile={handleIngestFile}
             onDropLeakedMemo={handleDropLeakedMemo}
             onResetDemo={handleResetDemo}
+            onNewBlankCase={handleNewBlankCase}
           />
         )}
 
@@ -351,6 +372,11 @@ export function App() {
             highlightBanner={highlightBanner}
             onSelectNode={handleSelectNode}
             onClearHighlight={handleClearHighlight}
+            onOpenIngest={() => {
+              setSidebarOpen(true);
+              setActiveTab('ingest');
+            }}
+            onLoadSampleCase={handleResetDemo}
           />
 
           <EvidenceDrawer

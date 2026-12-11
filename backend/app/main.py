@@ -217,6 +217,21 @@ def reset_demo_case() -> GraphResponse:
     return active.get_full_graph()
 
 
+@app.post("/api/case/new", response_model=GraphResponse)
+def new_blank_case(case_name: str = Query(default="Untitled Investigation")) -> GraphResponse:
+    """Create a fresh, completely empty `.rl` caseboard so the user can build from scratch."""
+    active = get_db()
+    active.close()
+    if ACTIVE_CASE_PATH.exists():
+        ACTIVE_CASE_PATH.unlink()
+    for suffix in (".wal", ".lock", "-wal", "-shm"):
+        sidecar = Path(str(ACTIVE_CASE_PATH) + suffix)
+        if sidecar.exists():
+            sidecar.unlink()
+    active.reopen(ACTIVE_CASE_PATH, case_name=case_name.strip() or "Untitled Investigation")
+    return active.get_full_graph()
+
+
 @app.post("/api/ask", response_model=AskResponse)
 def ask_case(payload: AskRequest) -> AskResponse:
     return answer_case_question(get_db(), payload.question)

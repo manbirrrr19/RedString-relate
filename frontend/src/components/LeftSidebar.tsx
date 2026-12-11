@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import {
   AlertTriangle,
+  Eraser,
   FilePlus2,
   FileText,
   FileWarning,
@@ -48,6 +49,7 @@ interface LeftSidebarProps {
   onIngestFile: (file: File) => Promise<void>;
   onDropLeakedMemo: () => void;
   onResetDemo: () => void;
+  onNewBlankCase: () => void;
 }
 
 const STARTER_QUESTIONS = [
@@ -140,6 +142,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   onIngestFile,
   onDropLeakedMemo,
   onResetDemo,
+  onNewBlankCase,
 }) => {
   const [questionInput, setQuestionInput] = useState('');
   const [docTitle, setDocTitle] = useState('');
@@ -225,7 +228,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
         {/* === RED FLAGS TAB === */}
         {activeTab === 'flags' && (
           <>
-            {!leakedMemoIngested && (
+            {nodes.length > 0 && !leakedMemoIngested && (
               <div className="rounded-xl border border-red-500/40 bg-gradient-to-br from-[#2d1412] to-[#1e1610] p-3.5 space-y-2.5 shadow-inner">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-red-300 font-typewriter text-xs tracking-wide">
@@ -631,12 +634,21 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                 <button
                   onClick={onResetDemo}
                   disabled={busyAction !== null}
+                  title="Reset back to the 5-document Harborview sample case"
                   className="py-1.5 px-2.5 rounded-lg text-xs font-medium bg-[#291f17] hover:bg-[#382a1f] text-[#efe3cd] border border-[#4f3b2a] flex items-center gap-1 cursor-pointer disabled:opacity-40"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
-                  Reset
+                  Demo
                 </button>
               </div>
+              <button
+                onClick={onNewBlankCase}
+                disabled={busyAction !== null || nodes.length === 0}
+                className="w-full py-1.5 px-2.5 rounded-lg text-xs font-medium bg-[#1a130e] hover:bg-[#2a1f16] text-[#dfd0b6] border border-[#4a3726] flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 transition"
+              >
+                <Eraser className="w-3.5 h-3.5 text-red-400" />
+                Start Blank Board (Clear All)
+              </button>
             </div>
 
             {/* File Upload (.txt / .md / .pdf) */}

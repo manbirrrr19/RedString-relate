@@ -2,6 +2,7 @@ import React, { useRef } from 'react';
 import {
   Database,
   Download,
+  Eraser,
   FileWarning,
   RotateCcw,
   Sparkles,
@@ -20,6 +21,7 @@ interface TopBarProps {
   busyAction: string | null;
   onDropLeakedMemo: () => void;
   onResetDemo: () => void;
+  onNewBlankCase: () => void;
   onImportRl: (file: File) => void;
 }
 
@@ -33,9 +35,11 @@ export const TopBar: React.FC<TopBarProps> = ({
   busyAction,
   onDropLeakedMemo,
   onResetDemo,
+  onNewBlankCase,
   onImportRl,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const isEmptyBoard = (stats?.total_nodes ?? 0) === 0;
 
   return (
     <header className="h-14 shrink-0 border-b border-[#3a2c20] bg-[#16110d] px-4 flex items-center justify-between gap-3 z-20 shadow-md">
@@ -86,7 +90,17 @@ export const TopBar: React.FC<TopBarProps> = ({
           </span>
         )}
 
-        {!leakedMemoIngested ? (
+        {isEmptyBoard ? (
+          <button
+            onClick={onResetDemo}
+            disabled={busyAction !== null}
+            title="Load the pre-seeded Harborview Transit Contract sample case"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-700 hover:bg-amber-600 text-[#fffbeb] border border-amber-400/30 shadow-md transition cursor-pointer disabled:opacity-50"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            Load Sample Case
+          </button>
+        ) : !leakedMemoIngested ? (
           <button
             onClick={onDropLeakedMemo}
             disabled={busyAction !== null}
@@ -103,7 +117,19 @@ export const TopBar: React.FC<TopBarProps> = ({
             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[#291f17] hover:bg-[#382a1f] text-[#efe3cd] border border-[#4f3b2a] transition cursor-pointer disabled:opacity-50"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            Reset Board
+            Reset Demo
+          </button>
+        )}
+
+        {!isEmptyBoard && (
+          <button
+            onClick={onNewBlankCase}
+            disabled={busyAction !== null}
+            title="Clear the corkboard and start a fresh empty .rl case"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[#211913] hover:bg-[#2e231a] text-[#dfd0b6] border border-[#3e2f22] transition cursor-pointer disabled:opacity-50"
+          >
+            <Eraser className="w-3.5 h-3.5 text-red-400" />
+            <span className="hidden sm:inline">Blank Board</span>
           </button>
         )}
 
